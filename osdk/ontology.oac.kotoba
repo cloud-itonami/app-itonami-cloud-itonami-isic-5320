@@ -1,0 +1,122 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-isic-5320
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.communitylastmilecourier.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-isic-5320")
+  (:iri-base "https://itonami.cloud/ns/community-last-mile-courier#")
+
+  (class :community-last-mile-courier/MerchantStore
+    (:extends [:kotoba/Resource])
+    (:implements [:community-last-mile-courier/DomainGovernedArtifact])
+    (:primary-key :community-last-mile-courier/entityId)
+    (:required [:community-last-mile-courier/entityId :community-last-mile-courier/storeName :community-last-mile-courier/jurisdictionCode :community-last-mile-courier/openingHoursJson :community-last-mile-courier/isActive :community-last-mile-courier/registeredAt])
+    (:invariant "Every CourierOperation must have a corresponding RegulatoryAssessment for its jurisdiction before dispatch; the governor blocks dispatch if")
+    (:meaning "governor"))
+
+  (class :community-last-mile-courier/DeliveryOrder
+    (:extends [:kotoba/Resource])
+    (:implements [:community-last-mile-courier/DomainGovernedArtifact])
+    (:primary-key :community-last-mile-courier/entityId)
+    (:required [:community-last-mile-courier/entityId :community-last-mile-courier/orderReference :community-last-mile-courier/originStoreId :community-last-mile-courier/destinationAddress :community-last-mile-courier/isDispatchable :community-last-mile-courier/placedAt :community-last-mile-courier/estimatedWeightKg])
+    (:invariant "CourierOperation.currentPhase must follow the ordered transition graph: intake → in-transit → delivered, with exception as a terminal branch")
+    (:meaning "state-machine"))
+
+  (class :community-last-mile-courier/CourierOperation
+    (:extends [:kotoba/Resource])
+    (:implements [:community-last-mile-courier/DomainGovernedArtifact])
+    (:primary-key :community-last-mile-courier/entityId)
+    (:required [:community-last-mile-courier/entityId :community-last-mile-courier/trackingNumber :community-last-mile-courier/assignedCourierId :community-last-mile-courier/currentPhase :community-last-mile-courier/dispatchedAt :community-last-mile-courier/deliveredAt :community-last-mile-courier/isException])
+    (:invariant "No DeliveryOrder or SettlementRecord may be exported outside the merchant's jurisdiction without an explicit RegulatoryAssessment with discl")
+    (:meaning "governance-boundary"))
+
+  (class :community-last-mile-courier/RegulatoryAssessment
+    (:extends [:kotoba/Resource])
+    (:implements [:community-last-mile-courier/DomainGovernedArtifact])
+    (:primary-key :community-last-mile-courier/entityId)
+    (:required [:community-last-mile-courier/entityId :community-last-mile-courier/jurisdictionCode :community-last-mile-courier/assessmentDate :community-last-mile-courier/complianceStatus :community-last-mile-courier/disclosureRequired :community-last-mile-courier/riskScore])
+    (:invariant "CourierOperation.trackingNumber must conform to the logistics capability library's structural contract and be unique across all active opera")
+    (:meaning "structural-contract"))
+
+  (class :community-last-mile-courier/SettlementRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:community-last-mile-courier/DomainGovernedArtifact])
+    (:primary-key :community-last-mile-courier/entityId)
+    (:required [:community-last-mile-courier/entityId :community-last-mile-courier/settlementReference :community-last-mile-courier/operationId :community-last-mile-courier/grossAmount :community-last-mile-courier/courierPayout :community-last-mile-courier/platformFee :community-last-mile-courier/settledAt])
+    (:invariant "For every SettlementRecord, grossAmount must equal courierPayout + platformFee within a tolerance of 0.01; any discrepancy triggers an audit")
+    (:meaning "financial-integrity"))
+
+  (class :community-last-mile-courier/AuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:community-last-mile-courier/DomainGovernedArtifact])
+    (:primary-key :community-last-mile-courier/entityId)
+    (:required [:community-last-mile-courier/entityId :community-last-mile-courier/entrySequence :community-last-mile-courier/eventType :community-last-mile-courier/actorIdentity :community-last-mile-courier/occurredAt :community-last-mile-courier/payloadHash])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable audit trail entry recording state transitions, governance decisions, and regulatory checkpoints within the courier operation lifecycle."))
+
+  (relation :community-last-mile-courier/storeOriginatesOrder
+    (:from :community-last-mile-courier/MerchantStore)
+    (:to :community-last-mile-courier/DeliveryOrder)
+    (:foreign-key :community-last-mile-courier/entityId))
+
+  (relation :community-last-mile-courier/orderDispatchesOperation
+    (:from :community-last-mile-courier/DeliveryOrder)
+    (:to :community-last-mile-courier/CourierOperation)
+    (:foreign-key :community-last-mile-courier/entityId))
+
+  (relation :community-last-mile-courier/operationSettlesRecord
+    (:from :community-last-mile-courier/CourierOperation)
+    (:to :community-last-mile-courier/SettlementRecord)
+    (:foreign-key :community-last-mile-courier/entityId))
+
+  (relation :community-last-mile-courier/jurisdictionAssessesRegulation
+    (:from :community-last-mile-courier/MerchantStore)
+    (:to :community-last-mile-courier/RegulatoryAssessment)
+    (:foreign-key :community-last-mile-courier/entityId))
+
+  (relation :community-last-mile-courier/operationGeneratesAuditEntry
+    (:from :community-last-mile-courier/CourierOperation)
+    (:to :community-last-mile-courier/AuditLedgerEntry)
+    (:foreign-key :community-last-mile-courier/entityId))
+
+  (action :community-last-mile-courier/register-merchant-store
+    (:target :community-last-mile-courier/MerchantStore)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Onboard a new local merchant store into the community courier network, validating jurisdiction code and initializing opening-hours data from the omise capability library."))
+
+  (action :community-last-mile-courier/dispatch-delivery-order
+    (:target :community-last-mile-courier/CourierOperation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Create a new courier operation from a dispatchable delivery order, assign a courier, generate a tracking number, and transition the operation to the intake phase."))
+
+  (action :community-last-mile-courier/record-delivery-outcome
+    (:target :community-last-mile-courier/CourierOperation)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Update a courier operation with delivery confirmation or exception status, capture proof-of-delivery timestamp, and trigger settlement generation."))
+
+  (action :community-last-mile-courier/evaluate-regulatory-assessment
+    (:target :community-last-mile-courier/RegulatoryAssessment)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Run the Courier Governor's per-jurisdiction parcel-liability-disclosure assessment, computing compliance status and risk score for the specified jurisdiction."))
+
+  (action :community-last-mile-courier/finalize-settlement-record
+    (:target :community-last-mile-courier/SettlementRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Reconcile and finalize a settlement record by computing courier payout, platform fee, and gross amount, then lock the record for audit."))
+
+  (action :community-last-mile-courier/append-audit-ledger-entry
+    (:target :community-last-mile-courier/AuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Append an immutable audit entry to the ledger capturing a state transition, governance decision, or regulatory checkpoint with payload integrity hash."))
+
+)
