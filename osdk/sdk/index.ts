@@ -1,23 +1,16 @@
-export {
-  appendAuditLedgerEntry,
-  dispatchDeliveryOrder,
-  evaluateRegulatoryAssessment,
-  finalizeSettlementRecord,
-  recordDeliveryOutcome,
-  registerMerchantStore,
-} from './ontology/actions.js';
+export { confirmTaxonomyScheme, recordCrosswalkEdge, registerConceptNode } from './ontology/actions.js';
 export * as $Actions from './ontology/actions.js';
 export {} from './ontology/agents.js';
 export * as $Agents from './ontology/agents.js';
 export { DomainGovernedArtifact } from './ontology/interfaces.js';
 export * as $Interfaces from './ontology/interfaces.js';
 export {
-  AuditLedgerEntry,
-  CourierOperation,
-  DeliveryOrder,
-  MerchantStore,
-  RegulatoryAssessment,
-  SettlementRecord,
+  RepositoryAnchor,
+  Isic5320ConceptNode,
+  Isic5320CrosswalkEdge,
+  Isic5320Receipt,
+  Isic5320SchemeEntry,
+  BunruiTaikeiScheme,
 } from './ontology/objects.js';
 export * as $Objects from './ontology/objects.js';
 export {} from './ontology/queries.js';
